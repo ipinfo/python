@@ -32,5 +32,5 @@ packages = ["ipinfo"]
 dev = [
     "pytest==8.4.1",
     "pytest-asyncio==1.1.0",
-    "black==22.6.0",
+    "black==26.10.1",
 ]
