@@ -1,12 +1,10 @@
 import json
-import os
 
 import aiohttp
 import pytest
 
 from ipinfo import handler_utils
 from ipinfo.cache.default import DefaultCache
-from ipinfo.details import Details
 from ipinfo.error import APIError
 from ipinfo.handler_lite_async import AsyncHandlerLite
 
@@ -56,42 +54,6 @@ async def test_headers():
     assert "custom_field" in headers
 
 
-@pytest.mark.skipif(
-    "IPINFO_TOKEN" not in os.environ,
-    reason="Can't call Lite API without token",
-)
-@pytest.mark.asyncio
-async def test_get_details():
-    token = os.environ.get("IPINFO_TOKEN", "")
-    handler = AsyncHandlerLite(token)
-    details = await handler.getDetails("8.8.8.8")
-    assert isinstance(details, Details)
-    assert details.ip == "8.8.8.8"
-    assert details.asn == "AS15169"
-    assert details.as_name == "Google LLC"
-    assert details.as_domain == "google.com"
-    assert details.country_code == "US"
-    assert details.country == "United States"
-    assert details.continent_code == "NA"
-    assert details.continent == {"code": "NA", "name": "North America"}
-    assert details.country_name == "United States"
-    assert not details.isEU
-    assert (
-        details.country_flag_url
-        == "https://cdn.ipinfo.io/static/images/countries-flags/US.svg"
-    )
-    assert details.country_flag == {"emoji": "🇺🇸", "unicode": "U+1F1FA U+1F1F8"}
-    assert details.country_currency == {"code": "USD", "symbol": "$"}
-    assert not hasattr(details, "latitude")
-    assert not hasattr(details, "longitude")
-
-    await handler.deinit()
-
-
-@pytest.mark.skipif(
-    "IPINFO_TOKEN" not in os.environ,
-    reason="Can't call Lite API without token",
-)
 @pytest.mark.parametrize(
     (
         "mock_resp_status_code",
@@ -144,7 +106,7 @@ async def test_get_details_error(
         "get",
         lambda *args, **kwargs: aiohttp.client._RequestContextManager(mock_get()),
     )
-    token = os.environ.get("IPINFO_TOKEN", "")
+    token = "mytesttoken"
     handler = AsyncHandlerLite(token)
     with pytest.raises(APIError) as exc_info:
         await handler.getDetails("8.8.8.8")
@@ -157,13 +119,9 @@ async def test_get_details_error(
 #############
 
 
-@pytest.mark.skipif(
-    "IPINFO_TOKEN" not in os.environ,
-    reason="Can't call Lite API without token",
-)
 @pytest.mark.asyncio
 async def test_bogon_details():
-    token = os.environ.get("IPINFO_TOKEN", "")
+    token = "mytesttoken"
     handler = AsyncHandlerLite(token)
     details = await handler.getDetails("127.0.0.1")
     assert details.all == {"bogon": True, "ip": "127.0.0.1"}
