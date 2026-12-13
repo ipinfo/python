@@ -131,6 +131,35 @@ def test_iterative_bogon_details():
     assert details.all == {"bogon": True, "ip": "127.0.0.1"}
 
 
+def test_iterative_bogons_only():
+    handler = Handler("mytesttoken")
+    results = list(handler.getBatchDetailsIter(["127.0.0.1", "10.0.0.1"]))
+    assert [details.ip for details in results] == ["127.0.0.1", "10.0.0.1"]
+
+
+def test_iterative_cached_details(monkeypatch):
+    dumps = json.dumps
+
+    def mock_post(url, json=None, **kwargs):
+        response = requests.Response()
+        response.status_code = 200
+        response._content = dumps(
+            {ip: {"ip": ip, "country": "US"} for ip in json}
+        ).encode()
+        return response
+
+    monkeypatch.setattr(requests, "post", mock_post)
+    handler = Handler("mytesttoken")
+    assert len(list(handler.getBatchDetailsIter(["1.1.1.1"]))) == 1
+    # fully cached
+    results = list(handler.getBatchDetailsIter(["1.1.1.1"]))
+    assert [details["ip"] for details in results] == ["1.1.1.1"]
+    # partially cached
+    results = list(handler.getBatchDetailsIter(["1.1.1.1", "8.8.8.8"]))
+    assert [details["ip"] for details in results] == ["1.1.1.1", "8.8.8.8"]
+    assert [details["country_name"] for details in results] == ["United States"] * 2
+
+
 #################
 # RESPROXY TESTS
 #################

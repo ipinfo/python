@@ -357,7 +357,6 @@ class Handler:
         if batch_size is None:
             batch_size = BATCH_MAX_SIZE
 
-        result = {}
         lookup_addresses = []
         for ip_address in ip_addresses:
             if isinstance(ip_address, IPv4Address) or isinstance(
@@ -375,13 +374,14 @@ class Handler:
             else:
                 try:
                     cached_ipaddr = self.cache[cache_key(ip_address)]
-                    result[ip_address] = cached_ipaddr
                 except KeyError:
                     lookup_addresses.append(ip_address)
+                else:
+                    yield cached_ipaddr
 
         # all in cache - exit early.
         if len(lookup_addresses) == 0:
-            raise StopIteration(result.items())
+            return
 
         url = API_URL + "/batch"
         headers = handler_utils.get_headers(self.access_token, self.headers)
@@ -404,15 +404,16 @@ class Handler:
             details = response.json()
 
             # format & cache
-            handler_utils.format_details(
-                details,
-                self.countries,
-                self.eu_countries,
-                self.countries_flags,
-                self.countries_currencies,
-                self.continents,
-            )
             for ip in batch:
                 detail = details.get(ip)
+                if isinstance(detail, dict):
+                    handler_utils.format_details(
+                        detail,
+                        self.countries,
+                        self.eu_countries,
+                        self.countries_flags,
+                        self.countries_currencies,
+                        self.continents,
+                    )
                 self.cache[cache_key(ip)] = detail
                 yield detail
