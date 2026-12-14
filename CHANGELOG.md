@@ -1,5 +1,13 @@
 # IPInfo Changelog
 
+## 5.7.0
+
+- Allow cachetools 8 by fixing version constraints
+- Fix `getBatchDetailsIter` crashing when every address is a bogon or already cached
+- Fix `getBatchDetailsIter` raising `TypeError` on HTTP errors. It now raises the actual error, or stops after the batches that succeeded when `raise_on_fail` is off
+- `getBatchDetailsIter` now yields cached addresses instead of silently dropping them
+- `getBatchDetailsIter` now formats each result like `getBatchDetails` does, adding `country_name`, `isEU`, `country_flag`, `country_flag_url`, `country_currency`, `continent`, `latitude` and `longitude`
+
 ## 5.6.0
 
 - Loosen dependencies versions constraints
