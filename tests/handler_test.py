@@ -160,6 +160,39 @@ def test_iterative_cached_details(monkeypatch):
     assert [details["country_name"] for details in results] == ["United States"] * 2
 
 
+def _batch_response(status_code, ips=()):
+    """A /batch response with one record per IP."""
+    response = requests.Response()
+    response.status_code = status_code
+    response._content = json.dumps({ip: {"ip": ip} for ip in ips}).encode()
+    return response
+
+
+@pytest.mark.parametrize(
+    ("status_code", "expected_error"),
+    [(500, requests.HTTPError), (429, RequestQuotaExceededError)],
+)
+def test_iterative_http_error(monkeypatch, status_code, expected_error):
+    monkeypatch.setattr(
+        requests, "post", lambda *args, **kwargs: _batch_response(status_code)
+    )
+    handler = Handler("mytesttoken")
+    with pytest.raises(expected_error):
+        list(handler.getBatchDetailsIter(["8.8.8.8"]))
+
+
+@pytest.mark.parametrize("status_code", [500, 429])
+def test_iterative_http_error_without_raise_on_fail(monkeypatch, status_code):
+    """With raise_on_fail off, it yields the batches that succeeded, then stops."""
+    responses = iter([_batch_response(200, ["8.8.8.8"]), _batch_response(status_code)])
+    monkeypatch.setattr(requests, "post", lambda *args, **kwargs: next(responses))
+    handler = Handler("mytesttoken")
+    results = handler.getBatchDetailsIter(
+        ["8.8.8.8", "1.1.1.1"], batch_size=1, raise_on_fail=False
+    )
+    assert [details["ip"] for details in results] == ["8.8.8.8"]
+
+
 #################
 # RESPROXY TESTS
 #################

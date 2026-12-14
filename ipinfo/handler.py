@@ -399,7 +399,7 @@ class Handler:
                     raise RequestQuotaExceededError()
                 response.raise_for_status()
             except Exception as e:
-                return handler_utils.return_or_fail(raise_on_fail, e)
+                return handler_utils.return_or_fail(raise_on_fail, e, None)
 
             details = response.json()
 
