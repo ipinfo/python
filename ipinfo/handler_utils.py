@@ -88,7 +88,9 @@ def format_details(
     if country_name := countries.get(country_code):
         details["country_name"] = country_name
     details["isEU"] = country_code in eu_countries
-    details["country_flag_url"] = COUNTRY_FLAGS_URL + country_code + ".svg"
+    # No country code (missing or null): there is no flag to link to
+    if country_code:
+        details["country_flag_url"] = COUNTRY_FLAGS_URL + country_code + ".svg"
     if flag := countries_flags.get(country_code):
         details["country_flag"] = copy.deepcopy(flag)
     if currency := countries_currencies.get(country_code):
