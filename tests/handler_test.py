@@ -374,3 +374,20 @@ def test_get_batch_details_mixed_resproxy_and_bogon(monkeypatch):
     bogon_result = result["127.0.0.1"]
     assert isinstance(bogon_result, Details)
     assert bogon_result.bogon is True
+
+
+@pytest.mark.parametrize(
+    "details", [{"ip": "1.2.3.4"}, {"ip": "1.2.3.4", "country": None}]
+)
+def test_format_details_without_country(details):
+    handler = Handler()
+    handler_utils.format_details(
+        details,
+        handler.countries,
+        handler.eu_countries,
+        handler.countries_flags,
+        handler.countries_currencies,
+        handler.continents,
+    )
+    assert details["isEU"] is False
+    assert "country_flag_url" not in details
