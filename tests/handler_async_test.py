@@ -270,3 +270,55 @@ async def test_get_batch_details_mixed_resproxy_and_bogon(monkeypatch):
     assert "resproxy/1.2.3.4" in result
     assert "8.8.8.8" in result
     await handler.deinit()
+
+
+class MockIterResponse:
+    def __init__(self, ips):
+        self.ips = ips
+
+    def raise_for_status(self):
+        pass
+
+    async def json(self):
+        return {ip: {"ip": ip, "country": "US"} for ip in self.ips}
+
+
+def mock_iter_post(monkeypatch):
+    async def mock_post(self, url, json=None, **kwargs):
+        return MockIterResponse(json)
+
+    monkeypatch.setattr(aiohttp.ClientSession, "post", mock_post)
+
+
+@pytest.mark.asyncio
+async def test_get_batch_details_iter_yields_each_address_once(monkeypatch):
+    mock_iter_post(monkeypatch)
+    handler = AsyncHandler("test_token")
+    ips = ["1.1.1.1", "8.8.8.8", "9.9.9.9"]
+
+    results = [ip async for ip, _ in handler.getBatchDetailsIter(ips, batch_size=1)]
+
+    assert results == ips
+
+
+@pytest.mark.asyncio
+async def test_get_batch_details_iter_cached_and_bogon(monkeypatch):
+    mock_iter_post(monkeypatch)
+    handler = AsyncHandler("test_token")
+    ips = ["127.0.0.1", "1.1.1.1"]
+
+    # nothing is cached on the first pass, everything is on the second
+    for _ in range(2):
+        results = {
+            ip: details async for ip, details in handler.getBatchDetailsIter(ips)
+        }
+        assert sorted(results) == ["1.1.1.1", "127.0.0.1"]
+        assert results["127.0.0.1"].bogon is True
+        assert results["1.1.1.1"]["country_name"] == "United States"
+
+
+@pytest.mark.asyncio
+async def test_get_batch_details_iter_empty_input():
+    handler = AsyncHandler("test_token")
+
+    assert [item async for item in handler.getBatchDetailsIter([])] == []

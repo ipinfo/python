@@ -405,7 +405,6 @@ class AsyncHandler:
         if batch_size is None:
             batch_size = BATCH_MAX_SIZE
 
-        results = {}
         lookup_addresses = []
         for ip_address in ip_addresses:
             if isinstance(ip_address, IPv4Address) or isinstance(
@@ -419,16 +418,17 @@ class AsyncHandler:
                 and is_bogon(ip_address)
             ):
                 details = {"ip": ip_address, "bogon": True}
-                yield Details(details)
+                yield ip_address, Details(details)
             else:
                 try:
                     cached_ipaddr = self.cache[cache_key(ip_address)]
-                    results[ip_address] = cached_ipaddr
                 except KeyError:
                     lookup_addresses.append(ip_address)
+                else:
+                    yield ip_address, cached_ipaddr
 
         if not lookup_addresses:
-            yield results.items()
+            return
 
         url = API_URL + "/batch"
         headers = handler_utils.get_headers(self.access_token, self.headers)
@@ -441,11 +441,11 @@ class AsyncHandler:
                 json_response = await response.json()
                 for ip_address, details in json_response.items():
                     self.cache[cache_key(ip_address)] = details
-                    results[ip_address] = details
+                return json_response
 
         for i in range(0, len(lookup_addresses), batch_size):
             batch = lookup_addresses[i : i + batch_size]
-            await process_batch(batch)
+            results = await process_batch(batch)
 
             for ip_address, details in results.items():
                 if isinstance(details, dict):
