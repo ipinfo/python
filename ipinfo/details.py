@@ -12,10 +12,12 @@ class Details:
 
     def __getattr__(self, attr):
         """Return attribute if it exists in details array, else return error."""
-        if attr not in self.details:
+        # copy and pickle look up attributes before `details` is set
+        details = self.__dict__.get("details", {})
+        if attr not in details:
             raise AttributeError(f"{attr} is not a valid attribute of Details")
 
-        return self.details[attr]
+        return details[attr]
 
     @property
     def all(self):
