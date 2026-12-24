@@ -228,6 +228,36 @@ An asynchronous handler is also available:
 >>> details = await handler.getDetails("8.8.8.8")
 ```
 
+### Max API
+
+The library also supports the [Max API](https://ipinfo.io/developers/max-api), which provides all the Plus data plus residential proxy detection. Authentication with your token is required.
+
+The residential proxy fields are nested in `details.anonymous`. `is_res_proxy` is always present; `last_seen` (a `YYYY-MM-DD` date) and `percent_days_seen` (an integer from 0 to 100) are not present in every response. `details.is_anonymous` is also `True` for residential proxies.
+
+```python
+>>> import ipinfo
+>>> handler = ipinfo.getHandlerMax(access_token='123456789abc')
+>>> details = handler.getDetails("102.214.45.113")
+>>> details.anonymous['is_res_proxy']
+True
+>>> details.anonymous['last_seen']
+'2026-08-21'
+>>> details.anonymous['percent_days_seen']
+100
+>>> details = handler.getDetails("8.8.8.8")
+>>> details.anonymous['is_res_proxy']
+False
+>>> details.anonymous.get('last_seen'), details.anonymous.get('percent_days_seen')
+(None, None)
+```
+
+An asynchronous handler is also available:
+
+```python
+>>> handler = ipinfo.getHandlerAsyncMax(access_token='123456789abc')
+>>> details = await handler.getDetails("102.214.45.113")
+```
+
 ### Residential Proxy API
 
 The library also supports the [Residential Proxy API](https://ipinfo.io/developers/residential-proxy-api), which allows you to check if an IP address is a residential proxy. Authentication with your token is required.
