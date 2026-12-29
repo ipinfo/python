@@ -437,7 +437,13 @@ class AsyncHandler:
         async def process_batch(batch):
             async with aiohttp.ClientSession(headers=headers) as session:
                 response = await session.post(url, json=batch)
-                response.raise_for_status()
+                try:
+                    if response.status == 429:
+                        raise RequestQuotaExceededError()
+                    response.raise_for_status()
+                except Exception as e:
+                    return handler_utils.return_or_fail(raise_on_fail, e, None)
+
                 json_response = await response.json()
                 for ip_address, details in json_response.items():
                     self.cache[cache_key(ip_address)] = details
@@ -446,6 +452,8 @@ class AsyncHandler:
         for i in range(0, len(lookup_addresses), batch_size):
             batch = lookup_addresses[i : i + batch_size]
             results = await process_batch(batch)
+            if results is None:
+                return
 
             for ip_address, details in results.items():
                 if isinstance(details, dict):

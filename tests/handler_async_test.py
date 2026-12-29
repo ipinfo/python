@@ -1,4 +1,5 @@
 import json
+from unittest.mock import Mock
 
 import aiohttp
 import pytest
@@ -273,19 +274,24 @@ async def test_get_batch_details_mixed_resproxy_and_bogon(monkeypatch):
 
 
 class MockIterResponse:
-    def __init__(self, ips):
+    def __init__(self, ips, status=200):
         self.ips = ips
+        self.status = status
 
     def raise_for_status(self):
-        pass
+        if self.status >= 400:
+            raise aiohttp.ClientResponseError(Mock(), (), status=self.status)
 
     async def json(self):
         return {ip: {"ip": ip, "country": "US"} for ip in self.ips}
 
 
-def mock_iter_post(monkeypatch):
+def mock_iter_post(monkeypatch, statuses=()):
+    """Answer each batch with the next status, and with 200 once they run out."""
+    statuses = iter(statuses)
+
     async def mock_post(self, url, json=None, **kwargs):
-        return MockIterResponse(json)
+        return MockIterResponse(json, next(statuses, 200))
 
     monkeypatch.setattr(aiohttp.ClientSession, "post", mock_post)
 
@@ -322,3 +328,36 @@ async def test_get_batch_details_iter_empty_input():
     handler = AsyncHandler("test_token")
 
     assert [item async for item in handler.getBatchDetailsIter([])] == []
+
+
+@pytest.mark.parametrize(
+    ("status", "expected_error"),
+    [(500, aiohttp.ClientResponseError), (429, RequestQuotaExceededError)],
+)
+@pytest.mark.asyncio
+async def test_get_batch_details_iter_http_error(monkeypatch, status, expected_error):
+    mock_iter_post(monkeypatch, [status])
+    handler = AsyncHandler("test_token")
+
+    with pytest.raises(expected_error):
+        [item async for item in handler.getBatchDetailsIter(["8.8.8.8"])]
+
+
+@pytest.mark.parametrize("status", [500, 429])
+@pytest.mark.asyncio
+async def test_get_batch_details_iter_http_error_without_raise_on_fail(
+    monkeypatch, status
+):
+    """With raise_on_fail off, it yields the batches that succeeded, then stops."""
+    mock_iter_post(monkeypatch, [200, status])
+    handler = AsyncHandler("test_token")
+    ips = ["8.8.8.8", "1.1.1.1", "9.9.9.9"]
+
+    results = [
+        ip
+        async for ip, _ in handler.getBatchDetailsIter(
+            ips, batch_size=1, raise_on_fail=False
+        )
+    ]
+
+    assert results == ["8.8.8.8"]
