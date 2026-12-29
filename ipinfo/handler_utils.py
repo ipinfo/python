@@ -80,9 +80,9 @@ def format_details(
     country_code = ""
     # Core and Lite API return the country_code in differently named fields
     if "country_code" in details:
-        country_code = details.get("country_code")
+        country_code = details.get("country_code") or ""
     elif "country" in details:
-        country_code = details.get("country")
+        country_code = details.get("country") or ""
 
     # country_code = details.get("country")
     if country_name := countries.get(country_code):

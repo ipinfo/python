@@ -374,3 +374,11 @@ def test_get_batch_details_mixed_resproxy_and_bogon(monkeypatch):
     bogon_result = result["127.0.0.1"]
     assert isinstance(bogon_result, Details)
     assert bogon_result.bogon is True
+
+
+def test_format_details_null_country():
+    for field in ("country_code", "country"):
+        details = {"ip": "192.0.2.1", field: None}
+        handler_utils.format_details(details, {}, [], {}, {}, {})
+        assert details["isEU"] is False
+        assert details["country_flag_url"].endswith("/.svg")
