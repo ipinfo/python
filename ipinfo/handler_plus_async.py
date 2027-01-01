@@ -94,7 +94,7 @@ class AsyncHandlerPlus:
 
         This is idempotent.
         """
-        await self._ensure_aiohttp_ready()
+        self._ensure_aiohttp_ready()
 
     async def deinit(self):
         """
